@@ -8,6 +8,8 @@ const config: Config = {
   testMatch: [
     "**/tests/**/*.test.ts",
   ],
+    
+  setupFiles: ["<rootDir>/jest.setup.ts"],
 
   setupFilesAfterEnv: [
     "<rootDir>/tests/setup.ts",
