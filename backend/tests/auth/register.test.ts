@@ -390,5 +390,129 @@ describe("POST /api/auth/register", () => {
 
       expect(response.status).toBe(400);
     });
+
+    it("should reject an email exceeding 254 characters", async () => {
+    const longEmail = `${"a".repeat(245)}@example.com`;
+
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        email: longEmail,
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject a password containing only spaces", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        password: "        ",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject an email containing internal whitespace", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        email: "pranay @example.com",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject an email containing newline characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        email: "pranay\n@example.com",
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should accept a password containing internal spaces", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        password: "my password 123",
+      });
+
+    expect(response.status).toBe(201);
+  });
+
+  it("should accept a password with exactly 8 characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        password: "12345678",
+      });
+
+    expect(response.status).toBe(201);
+  });
+
+  it("should accept a password with exactly 50 characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        password: "a".repeat(50),
+      });
+
+    expect(response.status).toBe(201);
+  });
+
+  it("should reject a password with 51 characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        password: "a".repeat(51),
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject a name exceeding 49 characters", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        name: "a".repeat(50),
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should accept uppercase email and normalize it", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        email: "PRANAY@EXAMPLE.COM",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.email).toBe("pranay@example.com");
+  });
+
+  it("should reject registration when an unknown role field is supplied", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({
+        ...validUser,
+        role: "admin",
+      });
+
+    expect(response.status).toBe(400);
+  });
   });
 });

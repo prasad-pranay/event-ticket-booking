@@ -67,6 +67,13 @@ export const registerUser = async (
       });
     }
 
+    if (normalizedEmail.length > 254) {
+      return res.status(400).json({
+        success: false,
+        message: "Email address is too long",
+      });
+    }
+
     // Validate email
     const emailRegex =
       /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
@@ -83,6 +90,13 @@ export const registerUser = async (
       return res.status(400).json({
         success: false,
         message: "Password must contain 8-50 characters",
+      });
+    }
+
+    if (!password.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Password cannot contain only whitespace",
       });
     }
 
