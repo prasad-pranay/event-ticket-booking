@@ -107,6 +107,133 @@ describe("POST /api/auth/login", () => {
 
       expect(response.status).toBe(200);
     });
+
+    it.each([
+      "pranay test@example.com",
+      "pranay@example..com",
+      "pranay@-example.com",
+      "pranay@example-.com",
+      "pranay@example.com..",
+      "pranay@example.123",
+      "a".repeat(65) + "@example.com",
+      "pranay@" + "a".repeat(64) + ".com",
+    ])("should reject invalid email: %s", async (email) => {
+      const response = await request(app)
+        .post("/api/auth/login")
+        .send({
+          email,
+          password: validUser.password,
+        });
+
+
+      expect(response.status).toBe(400);
+    });
+
+    it("should reject an email containing a null byte", async () => {
+      const response = await request(app)
+        .post("/api/auth/login")
+        .send({
+          email: "pranay\0@example.com",
+          password: validUser.password,
+        });
+
+      expect(response.status).toBe(400);
+    });
+
+    it("should reject email containing internal tabs", async () => {
+      const response = await request(app)
+        .post("/api/auth/login")
+        .send({
+          email: "pranay\t@example.com",
+          password: validUser.password,
+        });
+
+      expect(response.status).toBe(400);
+    });
+
+    it.each([
+    "\n".repeat(8),
+    "\t".repeat(8),
+    "P".repeat(51),
+  ])("should reject invalid password: %s", async (password) => {
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: validUser.email,
+        password,
+      });
+
+
+expect(response.status).toBe(400);
+});
+
+it("should reject passwords exceeding 72 UTF-8 bytes", async () => {
+const response = await request(app)
+.post("/api/auth/login")
+.send({
+email: validUser.email,
+password: "😀".repeat(19),
+});
+
+expect(response.status).toBe(400);
+});
+
+it("should reject passwords containing null bytes", async () => {
+const response = await request(app)
+.post("/api/auth/login")
+.send({
+email: validUser.email,
+password: "Password\0",
+});
+
+expect(response.status).toBe(400);
+});
+
+it("should preserve leading and trailing password spaces", async () => {
+const response = await request(app)
+.post("/api/auth/login")
+.send({
+email: validUser.email,
+password: " Password123 ",
+});
+
+expect(response.status).toBe(401);
+});
+
+it("should accept a valid password with Unicode characters", async () => {
+const password = "Pass😀123";
+
+const hashedPassword = await bcrypt.hash(password, 10);
+
+await User.findOneAndUpdate(
+{ email: validUser.email },
+{ password: hashedPassword }
+);
+
+const response = await request(app)
+.post("/api/auth/login")
+.send({
+email: validUser.email,
+password,
+});
+
+expect(response.status).toBe(200);
+});
+
+it.each([
+    ["null email", { email: null, password: validUser.password }],
+    ["null password", { email: validUser.email, password: null }],
+    ["undefined email", { email: undefined, password: validUser.password }],
+    ["undefined password", { email: validUser.email, password: undefined }],
+  ])("should reject %s", async (_, body) => {
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send(body);
+
+
+expect(response.status).toBe(400);
+});
+
   });
 
   // ----------------------------------------
@@ -323,8 +450,9 @@ describe("POST /api/auth/login", () => {
     });
 
     it("should accept an email containing exactly 100 characters when valid", async () => {
-      const localPart = "a".repeat(88);
-      const email = `${localPart}@example.com`;
+      const localPart = "a".repeat(64);
+      const domain = "b".repeat(31);
+      const email = `${localPart}@${domain}.com`;
 
       expect(email.length).toBe(100);
 

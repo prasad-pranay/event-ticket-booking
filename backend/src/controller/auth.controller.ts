@@ -154,14 +154,15 @@ export const registerUser = async (
   }
 };
 
+
 export const loginUser = async (
   req: Request,
   res: Response
 ) => {
   const allowedFields = ["email", "password"];
 
-  const emailRegex =
-    /^(?!\.)(?!.*\.\.)[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(?<!\.)@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/;
+const emailRegex =
+  /^(?!\.)(?!.*\.\.)[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(?<!\.)@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
   try {
     const body = req.body;
@@ -230,11 +231,36 @@ export const loginUser = async (
       });
     }
 
-    // 8. Validate password length
-    if (password.length < 8 || password.length > 50) {
+    const [localPart, domain] = normalizedEmail.split("@");
+    const domainLabels = domain.split(".");
+
+    if (
+      localPart.length > 64 ||
+      domainLabels.some(
+        (label) => label.length > 63
+      )
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain 8-50 characters",
+        message: "Invalid email address",
+      });
+    }
+
+    // 8. Validate password length
+    const passwordBytes = Buffer.byteLength(
+      password,
+      "utf8"
+    );
+
+    if (
+      password.length < 8 ||
+      password.length > 50 ||
+      passwordBytes > 72 ||
+      password.includes("\0")
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid password length or format",
       });
     }
 
@@ -244,17 +270,54 @@ export const loginUser = async (
     }).select("+password");
 
     // 10. Validate credentials
-    if (
-      !user ||
-      !(await bcrypt.compare(password, user.password))
-    ) {
+    if (!user) {
+      // Dummy comparison reduces the obvious timing difference.
+      await bcrypt.compare(
+        password,
+        "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+      );
+
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
     }
 
-    // 11. Generate JWT
+    // 11. Validate stored password hash
+    let passwordMatches = false;
+
+    try {
+      passwordMatches = await bcrypt.compare(
+        password,
+        user.password
+      );
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    // 12. Validate account status
+    // Add these checks only if your User schema supports them.
+    if (
+      user.isActive === false ||
+      user.isSuspended === true
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Account is not active",
+      });
+    }
+
+    // 13. Generate JWT
     const jwtSecret = process.env.JWT_SECRET;
 
     if (!jwtSecret) {
@@ -269,10 +332,11 @@ export const loginUser = async (
       jwtSecret,
       {
         expiresIn: "1d",
+        algorithm: "HS256",
       }
     );
 
-    // 12. Return successful response
+    // 14. Return successful response
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -294,3 +358,4 @@ export const loginUser = async (
     });
   }
 };
+
