@@ -1,6 +1,6 @@
 
 import request from "supertest";
-import app from "../index";
+import app from "../src/index";
 
 describe("Application", () => {
   describe("GET /health", () => {

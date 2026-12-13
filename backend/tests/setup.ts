@@ -1,15 +1,20 @@
 
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import os from "node:os";
 
-let mongoServer: MongoMemoryServer;
+jest.setTimeout(60000);
+
+let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
 
-  const mongoUri = mongoServer.getUri();
-
-  await mongoose.connect(mongoUri);
+  await mongoose.connect(mongoServer.getUri(), {
+    runtimeAdapters: {
+      os,
+    },
+  });
 });
 
 beforeEach(async () => {
@@ -21,9 +26,13 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await mongoose.disconnect();
-
-  if (mongoServer) {
-    await mongoServer.stop();
+  try {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
+  } finally {
+    if (mongoServer) {
+      await mongoServer.stop();
+    }
   }
 });
